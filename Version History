@@ -6,3 +6,11 @@ The first version of PlayCard. It tracks gaming sessions and creates shareable r
 - PlayCard must stay open while you play.
 - No Discord integration or cloud sync.
 - Does not detect games that are not part of XBOX, Steam, Epic Games. 
+
+
+Version 0.2, What changed? 
+- Resizing: the preview scales with the window, history fills the space, and buttons wrap. The Recap controls scroll on short windows, and Refresh and Save PNG stay visible.
+- Display scaling: window size, history rows and columns now account for Windows scaling.
+- Build: Pillow and Tkinter are bundled. Both build.bat and GitHub Actions then run the finished .exe in a self-test that opens the window, resizes it and draws the preview.
+- README: it now covers downloading, building and releasing. run.bat is unchanged.
+- Error: It actually DOESN'T properly make the exe however so that's gonna be fixed in the next version.
