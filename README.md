@@ -1,7 +1,8 @@
-<img width="1080" height="1690" alt="playcard-recap" src="https://github.com/user-attachments/assets/409f9063-a3dc-4c0f-b82f-ffeaa8cf7f9c" />
 # PlayCard
 
 PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It runs locally on Windows, with no account, cloud sync, or Discord integration.
+
+<img width="540" height="845" alt="playcard-recap" src="https://github.com/user-attachments/assets/409f9063-a3dc-4c0f-b82f-ffeaa8cf7f9c" />
 
 ## Goals
 
