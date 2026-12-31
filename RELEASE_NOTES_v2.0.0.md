@@ -16,4 +16,3 @@
 - Automatic sessions shorter than 30 seconds are still discarded.
 - Some games still need to be added manually, and PlayCard must remain open to track them.
 - RAM use has not been measured on Windows; this release only reduces the size of the retained preview image.
-- The earlier v1 executable had VirusTotal detections, including Microsoft Defender. The v2 executable must be built and checked separately; do not assume that changing versions clears the detection.
