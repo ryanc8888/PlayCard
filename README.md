@@ -11,6 +11,8 @@ PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It
 | New Features | - | - | - | Added native game support for Roblox, Font, Font Size, new graph, new 'modern' look, Fixed overlapping text and color issues | More Modern UI Overhaul
 | # of Modified Lines | - | - | - | - | +417 / −64 |
 
+Version 3.0's target release: 1/1/27
+
 ## Download and run
 
 Download `PlayCard.exe` from the repository’s **Releases** page and double-click it. You don’t need Python to run the `.exe`.
