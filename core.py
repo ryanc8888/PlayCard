@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 MAX_GAP, MIN_SESSION = 30, 30  # seconds
-APP_VERSION = "2.0.0"
+APP_VERSION = "3.5.0"
 PERIODS = ("Today", "Past 6 hours", "Past 24 hours", "This week", "This month", "Custom")
 LIBRARIES = ("\\steamapps\\common\\", "\\epic games\\", "\\gog galaxy\\games\\",
              "\\riot games\\", "\\xboxgames\\")
