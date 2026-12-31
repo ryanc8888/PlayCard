@@ -23,6 +23,14 @@ Download `PlayCard.exe` from the repository’s **Releases** page and double-cli
 
 Windows may show a SmartScreen warning because the app is unsigned. Only run it if you trust the source.
 
+## PlayCard 3.5.0
+
+- A redesigned glass-inspired interface with pill navigation, custom controls, and a larger live recap preview.
+- Recap KPI cards, an activity trend chart, period shortcuts, and a clearer options panel.
+- A redesigned History view with search, session actions, top-game bars, and CSV/JSON export.
+- Multiple app appearance styles, plus adjustable font and text size. Use **Ctrl - / Ctrl +** to resize text.
+- Existing session tracking and the local database are retained.
+
 ## PlayCard 2.0
 
 - Refreshed, resizable interface with font, text-size, and color controls.
