@@ -17,6 +17,19 @@ Download `PlayCard.exe` from the repository’s **Releases** page and double-cli
 
 Windows may show a SmartScreen warning because the app is unsigned. Only run it if you trust the source.
 
+## PlayCard 2.0
+
+- Refreshed, resizable interface with font, text-size, and color controls.
+- Press **Ctrl + +** or **Ctrl + -** to change text size.
+- Compare playtime over a selected period with stacked bars or overlaid lines.
+- Create PNG recaps with a selectable font, size, color theme, and stats.
+- Existing session history remains in the same local database when upgrading from v1.
+- Added automatic detection for the Roblox desktop player.
+- The recap preview is rendered at a smaller size so the app doesn't keep a full-resolution poster
+  in memory while you browse. Total RAM use still depends on Windows and needs measurement on the
+  target PC.
+
+
 ## Build the `.exe`
 
 To build PlayCard yourself, use a Windows PC with Python 3.10 or newer installed. Keep the Tcl/Tk option enabled during Python setup.
@@ -68,6 +81,9 @@ PlayCard does not import data from the older overlay version.
 - `.github/workflows/build.yml` — GitHub Actions build and release workflow
 
 ## Version history
+
+### 2.0.0
+Updated (check above for the new content and bug fixes)
 
 ### 1.0.0
 
