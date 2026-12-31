@@ -5,10 +5,10 @@ PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It
 ## Goals
 
 
-| Header 1 | Header 2 | Header 3 |
-| --- | --- | --- |
-| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
-| Row 2, Col 1 | Row 2, Col 2 | Row 2, Col 3 |
+| | Version 0.1 | Version 0.2 | Version 1.0 | (Future) Version 2.0 |
+| --- | --- | --- | --- |
+| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 | Row 1, Col 4 | 
+| Row 2, Col 1 | Row 2, Col 2 | Row 2, Col 3 | Row 2, Col 4 |
 
 
 ## Download and run
