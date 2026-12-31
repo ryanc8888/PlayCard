@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 MAX_GAP, MIN_SESSION = 30, 30  # seconds
+APP_VERSION = "2.0.0"
 PERIODS = ("Today", "Past 6 hours", "Past 24 hours", "This week", "This month", "Custom")
 LIBRARIES = ("\\steamapps\\common\\", "\\epic games\\", "\\gog galaxy\\games\\",
              "\\riot games\\", "\\xboxgames\\")
@@ -18,6 +19,8 @@ def identify(exe, path, custom):
     if any(word in exe for word in SKIP_EXE):
         return None
     low = path.lower()
+    if exe == "robloxplayerbeta.exe" and "\\roblox\\versions\\" in low:
+        return "app:roblox", "Roblox"
     for marker in LIBRARIES:
         if marker in low:
             rest = path[low.index(marker) + len(marker):]
@@ -34,7 +37,8 @@ class DB:
             CREATE TABLE IF NOT EXISTS games(id INTEGER PRIMARY KEY, key TEXT UNIQUE,
                 name TEXT NOT NULL, ignored INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS sessions(id INTEGER PRIMARY KEY, game INTEGER NOT NULL,
-                start REAL NOT NULL, end REAL NOT NULL, source TEXT NOT NULL);""")
+                start REAL NOT NULL, end REAL NOT NULL, source TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);""")
 
     def run(self, sql, *args):
         with self.con:  # commits, or rolls back on error
@@ -45,6 +49,14 @@ class DB:
 
     def close(self):
         self.con.close()
+
+    def setting(self, key, default=None):
+        found = self.rows("SELECT value FROM settings WHERE key=?", key)
+        return found[0][0] if found else default
+
+    def set_setting(self, key, value):
+        self.run("INSERT INTO settings(key,value) VALUES(?,?) "
+                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value", key, str(value))
 
     def game(self, key, name):
         """(id, ignored) for a detected game. A user's rename is kept."""
@@ -143,7 +155,8 @@ def stats(sessions, a, b):
     for s in inside:
         games[s["name"]] = games.get(s["name"], 0) + s["seconds"]
     return {"total": sum(games.values()), "games": sorted(games.items(), key=lambda g: -g[1]),
-            "sessions": inside, "longest": max(inside, key=lambda s: s["seconds"], default=None)}
+            "sessions": inside, "longest": max(inside, key=lambda s: s["seconds"], default=None),
+            "range_start": a, "range_end": b}
 
 def duration(seconds):
     m = int(seconds // 60)
