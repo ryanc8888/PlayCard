@@ -2,6 +2,15 @@
 
 PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It runs locally on Windows, with no account, cloud sync, or Discord integration.
 
+## Goals
+
+
+| Header 1 | Header 2 | Header 3 |
+| --- | --- | --- |
+| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
+| Row 2, Col 1 | Row 2, Col 2 | Row 2, Col 3 |
+
+
 ## Download and run
 
 Download `PlayCard.exe` from the repository’s **Releases** page and double-click it. You don’t need Python to run the `.exe`.
