@@ -1,0 +1,8 @@
+Version 0.1
+The first version of PlayCard. It tracks gaming sessions and creates shareable recaps, but it’s still an early build.
+- Run it with run.bat; a ready-to-use .exe isn’t included yet.
+- Sessions shorter than 30 seconds aren’t saved.
+- Some games may need to be added manually if PlayCard doesn’t detect them.
+- PlayCard must stay open while you play.
+- No Discord integration or cloud sync.
+- Does not detect games that are not part of XBOX, Steam, Epic Games. 
