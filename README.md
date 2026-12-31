@@ -1,55 +1,69 @@
 # PlayCard
-Free, local-first gaming session recaps for Windows. No account, no uploads, no Discord integration.
+
+PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It runs locally on Windows, with no account, cloud sync, or Discord integration.
 
 ## Download and run
-Get `PlayCard.exe` from the repository's **Releases** page and double-click it. Python isn't needed.
-The app is unsigned, so Windows SmartScreen may warn (**More info > Run anyway**, if you trust the source).
 
-## Build the .exe
-You need Windows and Python 3.10+ from python.org (keep "tcl/tk" ticked) on the build PC only.
-1. Double-click `build.bat`. It needs internet the first time.
-2. It installs Pillow and PyInstaller into `.venv`, runs the tests, builds, and checks the result.
-3. The app is `dist\PlayCard.exe`. It bundles Python, Tkinter and Pillow. No other assets are needed;
-   the recap uses fonts already in Windows.
+Download `PlayCard.exe` from the repository’s **Releases** page and double-click it. You don’t need Python to run the `.exe`.
 
-**Without Python:** push the project to GitHub and open **Actions > build > latest run > Artifacts**
-(sign-in required). Pushing a tag such as `v1.0.0` also publishes the `.exe` on Releases.
+Windows may show a SmartScreen warning because the app is unsigned. Only run it if you trust the source.
 
-## Run from source (development)
-Double-click `run.bat`.
+## Build the `.exe`
 
-## Window
-Resize or maximize freely. The preview scales to fit, buttons wrap, and the Recap controls scroll
-when the window is short.
+To build PlayCard yourself, use a Windows PC with Python 3.10 or newer installed. Keep the Tcl/Tk option enabled during Python setup.
 
-## Use
-1. Keep PlayCard open while you play. Minimized is fine.
-2. **Recap**: pick a period, theme and stats, then **Save PNG**. Press Enter after typing custom dates.
-3. **History**: add, edit or delete sessions, rename games, or stop tracking one.
-4. Game missing? Start it, then **History > Add running game**.
+1. Double-click `build.bat`. An internet connection is needed the first time.
+2. The script installs the build tools in `.venv`, runs the tests, builds the app, and checks it.
+3. Find the app at `dist\PlayCard.exe`.
 
-## How detection and timing work
-- Every 3 seconds, programs with a visible window are checked. Games under Steam `steamapps\common`,
-  `Epic Games`, `GOG Galaxy\Games`, `Riot Games` and `XboxGames` folders are recognized by folder name.
-  Other programs count only if you add them.
-- The end time is saved at each check, so a crash loses a few seconds. A gap over 30 seconds (sleep,
-  freeze, clock change) ends the session, and a new one starts if the game is still open.
-- Automatic sessions under 30 seconds are discarded.
+The `.exe` bundles Python, Tkinter, and Pillow. Other people don’t need Python installed to run it.
 
-## Limits
-- Nothing is recorded while PlayCard is closed. Idle or minimized games still count.
-- Unusual folders, emulators, browser games and some Store or protected games may need adding by hand.
-- A non-game installed in a game library may be picked up: use **Stop tracking game**.
-- Two games open at once both count, so total game time can exceed clock time.
-- Sessions crossing a period boundary count only the part inside it.
-- The image shows the top 5 games and latest 5 sessions; History has everything.
+GitHub Actions can build the app too. Open **Actions**, select the latest `build` run, and download the `PlayCard` artifact. A version tag such as `v1.0.0` publishes a release.
 
-## Data and backup
-Everything is in `%APPDATA%\PlayCard\playcard.db`. **Export CSV** and **Back up JSON** save your
-sessions. There is no in-app import: for a restorable backup, close PlayCard and copy the `.db` file.
-Data from the earlier overlay version (`data.json`) is left untouched and not imported, because it
-holds only daily totals.
+## Run from source
 
-## Project and licensing
-`app.py` UI, `core.py` tracking, stats and export, `recap.py` image, `winapi.py` Windows calls.
-Tests: `python -m unittest tests.test_core`. MIT licensed. Pillow and Python keep their own licenses.
+To run the Python version during development, double-click `run.bat`.
+
+## Using PlayCard
+
+1. Keep PlayCard open while you play. It can be minimized.
+2. In **Recap**, choose a time period, theme, and stats, then select **Save PNG**.
+3. In **History**, add, edit, or delete sessions, rename games, or stop tracking a game.
+4. If a running game wasn’t detected, go to **History → Add running game** and select its program.
+
+You can choose today, the past 6 or 24 hours, this week, this month, or a custom date range.
+
+## Game detection and timing
+
+PlayCard checks every three seconds for programs with visible windows. It recognizes games installed in common Steam, Epic, GOG, Riot, and Xbox folders. Other games can be added while they’re running.
+
+PlayCard must be open to record sessions. Idle and minimized games still count. Automatic sessions shorter than 30 seconds aren’t saved. If the computer sleeps or PlayCard stops checking for over 30 seconds, the session ends at the last check.
+
+Some games, emulators, browser games, and Microsoft Store games may need to be added manually. If two games are open at once, both may be counted.
+
+## Data and backups
+
+Session data is stored locally at `%APPDATA%\PlayCard\playcard.db`.
+
+Use **Export CSV** or **Back up JSON** in History to save your session data. JSON backup can’t currently be imported into PlayCard. To restore the database itself, close PlayCard and keep a copy of `playcard.db`.
+
+PlayCard does not import data from the older overlay version.
+
+## Project files
+
+- `app.py` — application interface
+- `core.py` — session tracking, storage, stats, and exports
+- `recap.py` — recap image generation
+- `winapi.py` — Windows game detection
+- `tests/` — automated tests
+- `.github/workflows/build.yml` — GitHub Actions build and release workflow
+
+## Version history
+
+### 1.0.0
+
+First full release of PlayCard. Includes session tracking, editable history, period stats, PNG recaps, and CSV/JSON export.
+
+## License
+
+PlayCard is licensed under the MIT License. Pillow and Python are provided under their own licenses.
