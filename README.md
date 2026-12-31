@@ -7,8 +7,8 @@ PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It
 
 |  | Version 0.1 | Version 0.2 | Version 1.0 | (Future) Version 2.0 |
 | --- | --- | --- | --- | --- |
-| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 | Row 1, Col 4 | 
-| Row 2, Col 1 | Row 2, Col 2 | Row 2, Col 3 | Row 2, Col 4 |
+| Memory Usage | 42 mb (default size, no f11) | ~37 mb | 29.8 mb | 22.7 mb |
+|  |  |  |  |  |
 
 
 ## Download and run
