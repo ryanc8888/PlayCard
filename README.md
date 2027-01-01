@@ -18,7 +18,7 @@ PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It
 | **Version 2.0** | 22.7 mb | Added native game support for Roblox, Font, Font Size, new graph, new 'modern' look. Fixed overlapping text and color issues | - |
 | **Version 3.0 alpha** | 90.2 mb | More Modern UI Overhaul (Very buggy) | +417 / -64 |
 | **Version 3.5** | ~72 mb | Fully Overhauled the UI | +1,674 / -357 |
-| **Version 4.0** | ~47 mb | • Pause/resume tracking<br>• Import JSON backups<br>• Sortable History columns<br>• Faster previews and resizing<br>• Lower image memory use | +573 / -114 |
+| **Version 4.0** | ~47 mb | • Pause/resume tracking<br>• Import JSON backups<br>• Sortable History columns<br>• Faster previews and resizing<br>• Lower image memory use<br>• Image cache dropped about 95%<br>• Peak memory during resizing dropped about 32% | +573 / -114 |
 
 
 Suggestions or any reports of issues are welcome!
