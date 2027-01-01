@@ -14,7 +14,7 @@ PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Memory Usage | 42 mb (default size, no f11) | ~37 mb | 29.8 mb | 22.7 mb | 90.2 mb | ~72 mb | - |
 | New Features | - | - | - | Added native game support for Roblox, Font, Font Size, new graph, new 'modern' look, Fixed overlapping text and color issues | More Modern UI Overhaul (Very buggy) | Fully Overhauled the UI | - |
-| # of Modified Lines | - | - | - | - | +417 / −64 | +1,674/-357 | - |
+| # of Modified Lines | - | - | - | - | +417 / −64 | +1,674/-357 | +573/-114 |
 
 Suggestions or any reports of issues are welcome!
 
