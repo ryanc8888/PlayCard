@@ -23,25 +23,34 @@ Suggestions or any reports of issues are welcome!
 ## Screenshots
 
 <p align="center">
-  <img width="700" alt="Recap at normal size" src="https://github.com/user-attachments/assets/e59daed9-cb6e-4184-864e-27bc42807893" />
-  <br><em>Recap normal (1177 × 810)</em>
+  <img width="700" alt="Swiss / Editorial switched live without Apply" src="docs/v45_style_swiss.png" />
+  <br><em>Swiss / Editorial switched live without Apply</em>
 </p>
 
 <p align="center">
-  <img width="700" alt="History at normal size" src="https://github.com/user-attachments/assets/a3512547-20a4-4531-9692-6200de66dbe0" />
-  <br><em>History normal (1177 × 810)</em>
+  <img width="700" alt="Neumorphism switched live without Apply" src="docs/v45_style_neumorphism.png" />
+  <br><em>Neumorphism switched live without Apply</em>
 </p>
 
 <p align="center">
-  <img width="900" alt="Recap maximized" src="https://github.com/user-attachments/assets/b80249fa-0a8c-43f9-8518-d4925d2b301e" />
-  <br><em>Recap maximized (2568 × 1400)</em>
+  <img width="700" alt="Clay switched live on History without Apply" src="docs/v45_style_clay.png" />
+  <br><em>Clay switched live on History without Apply</em>
 </p>
 
 <p align="center">
-  <img width="600" alt="Recap at a smaller size" src="https://github.com/user-attachments/assets/29180883-6eb9-464a-bd6f-e375d8272c1b" />
-  <br><em>Recap small (796 × 560)</em>
+  <img width="700" alt="Resized normal after rapid sweep" src="docs/v45_resize_normal.png" />
+  <br><em>Resized normal after rapid sweep</em>
 </p>
 
+<p align="center">
+  <img width="900" alt="Maximized Recap" src="docs/v45_resize_max.png" />
+  <br><em>Maximized Recap</em>
+</p>
+
+<p align="center">
+  <img width="600" alt="Smaller Recap" src="docs/v45_resize_small.png" />
+  <br><em>Smaller Recap (796 × 560)</em>
+</p>
 
 ## Download and run
 
