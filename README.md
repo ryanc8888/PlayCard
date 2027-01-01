@@ -4,31 +4,7 @@ PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It
   <img width="309" height="483" alt="playcard-recap" src="https://github.com/user-attachments/assets/409f9063-a3dc-4c0f-b82f-ffeaa8cf7f9c" />
 </p>
 
-## Screenshots
-
-<p align="center">
-  <img width="900" alt="Recap maximized" src="https://github.com/user-attachments/assets/b80249fa-0a8c-43f9-8518-d4925d2b301e" />
-  <br><em>Recap maximized (2568 × 1400)</em>
-</p>
-
-<p align="center">
-  <img width="700" alt="History at normal size" src="https://github.com/user-attachments/assets/a3512547-20a4-4531-9692-6200de66dbe0" />
-  <br><em>History normal (1177 × 810)</em>
-</p>
-
-<p align="center">
-  <img width="600" alt="Recap at a smaller size" src="https://github.com/user-attachments/assets/29180883-6eb9-464a-bd6f-e375d8272c1b" />
-  <br><em>Recap small (796 × 560)</em>
-</p>
-
-<p align="center">
-  <img width="700" alt="Recap at normal size" src="https://github.com/user-attachments/assets/e59daed9-cb6e-4184-864e-27bc42807893" />
-  <br><em>Recap normal (1177 × 810)</em>
-</p>
-
-
 ## Goals
-
 
 | Version | Memory Usage | New Features | # of Modified Lines |
 | :--- | :--- | :--- | :--- |
@@ -42,6 +18,29 @@ PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It
 
 
 Suggestions or any reports of issues are welcome!
+
+## Screenshots
+
+<p align="center">
+  <img width="700" alt="Recap at normal size" src="https://github.com/user-attachments/assets/e59daed9-cb6e-4184-864e-27bc42807893" />
+  <br><em>Recap normal (1177 × 810)</em>
+</p>
+
+<p align="center">
+  <img width="700" alt="History at normal size" src="https://github.com/user-attachments/assets/a3512547-20a4-4531-9692-6200de66dbe0" />
+  <br><em>History normal (1177 × 810)</em>
+</p>
+
+<p align="center">
+  <img width="900" alt="Recap maximized" src="https://github.com/user-attachments/assets/b80249fa-0a8c-43f9-8518-d4925d2b301e" />
+  <br><em>Recap maximized (2568 × 1400)</em>
+</p>
+
+<p align="center">
+  <img width="600" alt="Recap at a smaller size" src="https://github.com/user-attachments/assets/29180883-6eb9-464a-bd6f-e375d8272c1b" />
+  <br><em>Recap small (796 × 560)</em>
+</p>
+
 
 ## Download and run
 
