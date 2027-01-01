@@ -15,6 +15,7 @@ PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It
 | **Version 3.0 alpha** | 90.2 mb | More Modern UI Overhaul (Very buggy) | +417 / -64 |
 | **Version 3.5** | ~72 mb | • **Overhauled the entire application**<br>• Redesigned the app UI with an Aura Glass style.<br>• Reworked Recap and History layouts.<br>• Improved resizing and small-window behavior.<br>• Restyled recap image exports. | +1,674 / -357 |
 | **Version 4.0** | ~47 mb | • Pause/resume tracking<br>• Import JSON backups with validation and duplicate skipping<br>• Sortable History columns and clearer search<br>• Keyboard shortcuts and keyboard navigation<br>• Apply custom recap date ranges<br>• Faster previews, resizing, and lower image-cache memory<br>• Improved settings validation and error handling<br>• GitHub release workflow handles existing releases | +573 / -114 |
+| **Version 4.5** | - | - | +255 / -106 |
 
 
 Suggestions or any reports of issues are welcome!
