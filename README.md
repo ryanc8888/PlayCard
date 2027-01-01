@@ -16,6 +16,7 @@ PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It
 | New Features | - | - | - | Added native game support for Roblox, Font, Font Size, new graph, new 'modern' look, Fixed overlapping text and color issues | More Modern UI Overhaul (Very buggy) | Fully Overhauled the UI
 | # of Modified Lines | - | - | - | - | +417 / −64 | +1,674/-357 |
 
+Suggestions or any reports of issues are welcome!
 
 ## Download and run
 
