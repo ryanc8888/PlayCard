@@ -58,6 +58,14 @@ Download `PlayCard.exe` from the repository’s **Releases** page and double-cli
 
 Windows may show a SmartScreen warning because the app is unsigned. Only run it if you trust the source.
 
+## PlayCard 4.5.0
+
+- **Instant style switching:** Changing App style now immediately updates the full app and Appearance dialog, without stale corners or mismatched panels.
+- **Smoother resizing:** Coalesced redraws and persistent canvas images reduce flicker; Recap layout no longer jumps around the tall-window threshold.
+- **Verified fixes:** All 7 styles were switched live, and Recap/History were checked during rapid resize sweeps and at normal, maximized, and smaller sizes.
+- Retains the v4.0.0 memory optimizations, Pause/Resume tracking, JSON backup import, sortable History, and keyboard shortcuts.
+
+
 ## PlayCard 4.0.0
 
 - **Lower memory & faster resizing:** Switched card backgrounds to corner-only 2x supersampling owned per card instead of caching resized full-window bitmaps, capped the small-control image cache, skipped redundant preview/chart redraws when nothing changed, and stopped polling the full session table during idle ticks.
