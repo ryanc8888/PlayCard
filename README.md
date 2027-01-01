@@ -31,12 +31,12 @@ Windows may show a SmartScreen warning because the app is unsigned. Only run it 
 
 ## PlayCard 4.0.0
 
-- Pause and resume game tracking without closing PlayCard.
-- Import JSON backups from History; invalid entries are checked and duplicates skipped.
-- Sort History by game, start time, duration, or source.
-- Added keyboard shortcuts and improved keyboard navigation.
-- Reduced memory use during resizing and made recap previews faster to redraw.
-- Improved settings validation, save-error handling, and release publishing.
+- **Lower memory & faster resizing:** Switched card backgrounds to corner-only 2x supersampling owned per card instead of caching resized full-window bitmaps, capped the small-control image cache, skipped redundant preview/chart redraws when nothing changed, and stopped polling the full session table during idle ticks.
+- **Pause / Resume tracking:** Pause recording directly from the bottom status bar without closing PlayCard, cleanly closing any active session.
+- **Restorable JSON import:** Import PlayCard JSON backups from **History > Import JSON** with duplicate skipping and validation.
+- **History & keyboard polish:** Clickable column sorting (`Game`, `Started`, `Duration`, `Source`), search box border with one-click clear (`×`), `Apply` button for custom dates, in-memory search filtering, focusable pill buttons and toggles, and shortcuts (**Ctrl+1 / Ctrl+2** tabs, **Ctrl+S** save PNG, **Ctrl+F** search, **Ctrl+R / F5** refresh, **Enter / Delete** on the History table, **Esc / Enter** in dialogs).
+- **Reliability fixes:** Safer validation/clamping of saved settings, `OSError` handling on export/save, proper cancellation of scheduled callbacks on exit, `INVALID_HANDLE_VALUE` guard on process snapshots, modal `grab_set()` and duplicate-window guard for `Appearance`, and safe tag-release updates in GitHub Actions.
+- Retains the v3.5 glass-inspired redesign, pill navigation, recap KPIs, trend chart, History bar breakdown, and local SQLite database.
 
 ## PlayCard 3.5.0
 
