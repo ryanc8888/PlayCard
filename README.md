@@ -102,12 +102,7 @@ PlayCard does not import data from the older overlay version.
 
 ## Version history
 
-### 2.0.0
-Updated (check above for the new content and bug fixes)
-
-### 1.0.0
-
-First full release of PlayCard. Includes session tracking, editable history, period stats, PNG recaps, and CSV/JSON export.
+(Moved to the top)
 
 ## License
 
