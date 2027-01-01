@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 MAX_GAP, MIN_SESSION = 30, 30  # seconds
-APP_VERSION = "3.5.0"
+APP_VERSION = "4.0.0"
 PERIODS = ("Today", "Past 6 hours", "Past 24 hours", "This week", "This month", "Custom")
 LIBRARIES = ("\\steamapps\\common\\", "\\epic games\\", "\\gog galaxy\\games\\",
              "\\riot games\\", "\\xboxgames\\")
@@ -180,3 +180,36 @@ def export(db, path):
                 if row["game"].startswith(("=", "+", "-", "@")):
                     row = {**row, "game": "'" + row["game"]}
                 w.writerow(row)
+
+def import_json(db, path):
+    """Restore sessions from a PlayCard JSON backup, skipping exact duplicates.
+    Returns (imported_count, skipped_count)."""
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(raw, dict) or not isinstance(raw.get("sessions"), list):
+        raise ValueError("This file is not a valid PlayCard JSON backup.")
+    existing = {(s["name"], round(s["start"]), round(s["end"])) for s in db.sessions()}
+    imported = skipped = 0
+    for item in raw["sessions"]:
+        if not isinstance(item, dict):
+            skipped += 1
+            continue
+        name = str(item.get("game", "")).strip()
+        try:
+            start_dt = datetime.fromisoformat(str(item["start"]))
+            end_dt = datetime.fromisoformat(str(item["end"]))
+            start_ts, end_ts = start_dt.timestamp(), end_dt.timestamp()
+        except (KeyError, ValueError, OSError):
+            skipped += 1
+            continue
+        if not name or end_ts <= start_ts:
+            skipped += 1
+            continue
+        key = (name, round(start_ts), round(end_ts))
+        if key in existing:
+            skipped += 1
+            continue
+        source = str(item.get("source", "manual")).strip() or "manual"
+        db.add_session(name, start_ts, end_ts, source)
+        existing.add(key)
+        imported += 1
+    return imported, skipped

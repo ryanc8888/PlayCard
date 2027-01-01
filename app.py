@@ -1,3 +1,4 @@
+from collections import OrderedDict
 import os, sqlite3, sys, tempfile, time, traceback, tkinter as tk
 from datetime import datetime
 from pathlib import Path
@@ -64,7 +65,18 @@ UI_THEMES = {
 }
 
 # ---- Anti-aliased Pillow UI drawing cache ----
-_IMG_CACHE = {}
+_IMG_CACHE = OrderedDict()
+_FONT_CACHE = {}
+_MAX_CACHE_ENTRIES = 96
+
+def _get_font(font_spec):
+    f = _FONT_CACHE.get(font_spec)
+    if f is None:
+        f = tkfont.Font(font=font_spec)
+        if len(_FONT_CACHE) > 48:
+            _FONT_CACHE.clear()
+        _FONT_CACHE[font_spec] = f
+    return f
 
 def _hex_rgb(c):
     c = c.lstrip("#")
@@ -78,17 +90,39 @@ def _contrast_fg(bg_hex):
     r, g, b = _hex_rgb(bg_hex)
     return "#101324" if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else "#f8f9ff"
 
-def _rounded_img(w, h, r, fill, border=None, bw=1, highlight=None, gradient_to=None):
-    """2x-supersampled rounded rect PhotoImage with optional gradient fill & top highlight."""
-    w, h = max(4, int(w)), max(4, int(h))
-    r = max(0, min(int(r), min(w, h) // 2))
-    key = (w, h, r, fill, border, bw, highlight, gradient_to)
-    cached = _IMG_CACHE.get(key)
-    if cached is not None:
-        return cached
-    if len(_IMG_CACHE) > 260:
-        _IMG_CACHE.clear()
+def _make_rounded_rgba(w, h, r, fill, border=None, bw=1, highlight=None, gradient_to=None):
+    """Create a crisp rounded RGBA PIL image.
+    Uses 2x supersampling for compact controls and 9-slice corner supersampling
+    for large cards to avoid multi-megabyte temporary allocations during resize."""
     s = 2
+    if not gradient_to and w >= 140 and h >= 90 and r > 0:
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        inset = bw // 2 if (border and bw > 0) else 0
+        draw.rounded_rectangle((inset, inset, w - 1 - inset, h - 1 - inset),
+                               max(0, r - inset), fill=fill,
+                               outline=border if (border and bw > 0) else None,
+                               width=bw if (border and bw > 0) else 0)
+        cs = min(r + bw + 4, w // 2, h // 2)
+        if cs >= 4:
+            tile = cs * 2
+            patch = Image.new("RGBA", (tile * s, tile * s), (0, 0, 0, 0))
+            pd = ImageDraw.Draw(patch)
+            sbw = max(1, bw * s) if (border and bw > 0) else 0
+            sin = sbw // 2 if sbw else 0
+            pd.rounded_rectangle((sin, sin, tile * s - 1 - sin, tile * s - 1 - sin),
+                                 max(0, r * s - sin), fill=fill,
+                                 outline=border if sbw else None, width=sbw)
+            patch = patch.resize((tile, tile), Image.LANCZOS)
+            img.paste(patch.crop((0, 0, cs, cs)), (0, 0))
+            img.paste(patch.crop((cs, 0, tile, cs)), (w - cs, 0))
+            img.paste(patch.crop((0, cs, cs, tile)), (0, h - cs))
+            img.paste(patch.crop((cs, cs, tile, tile)), (w - cs, h - cs))
+            patch.close()
+        if highlight and w > r * 2 + 10:
+            draw.line((r + 2, max(1, bw), w - r - 2, max(1, bw)), fill=highlight, width=1)
+        return img
+
     sw, sh, sr, sbw = w * s, h * s, r * s, max(1, bw * s)
     img = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
     if gradient_to:
@@ -107,6 +141,8 @@ def _rounded_img(w, h, r, fill, border=None, bw=1, highlight=None, gradient_to=N
         mask = Image.new("L", (sw, sh), 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, sw - 1, sh - 1), sr, fill=255)
         img.paste(grad, (0, 0), mask)
+        grad.close()
+        mask.close()
         draw = ImageDraw.Draw(img)
         if border and bw > 0:
             draw.rounded_rectangle((sbw // 2, sbw // 2, sw - 1 - sbw // 2, sh - 1 - sbw // 2),
@@ -120,8 +156,28 @@ def _rounded_img(w, h, r, fill, border=None, bw=1, highlight=None, gradient_to=N
                                width=sbw if (border and bw > 0) else 0)
     if highlight and sw > sr * 2 + 12:
         draw.line((sr + 4, sbw + 1, sw - sr - 4, sbw + 1), fill=highlight, width=2)
-    out = ImageTk.PhotoImage(img.resize((w, h), Image.LANCZOS))
-    _IMG_CACHE[key] = out
+    out = img.resize((w, h), Image.LANCZOS)
+    img.close()
+    return out
+
+def _rounded_img(w, h, r, fill, border=None, bw=1, highlight=None, gradient_to=None, cache=True):
+    """Anti-aliased rounded rect PhotoImage with bounded LRU cache for small controls."""
+    w, h = max(4, int(w)), max(4, int(h))
+    r = max(0, min(int(r), min(w, h) // 2))
+    use_cache = cache and (w * h <= 260 * 100)
+    if use_cache:
+        key = (w, h, r, fill, border, bw, highlight, gradient_to)
+        cached = _IMG_CACHE.get(key)
+        if cached is not None:
+            _IMG_CACHE.move_to_end(key)
+            return cached
+    rgba = _make_rounded_rgba(w, h, r, fill, border, bw, highlight, gradient_to)
+    out = ImageTk.PhotoImage(rgba)
+    rgba.close()
+    if use_cache:
+        _IMG_CACHE[key] = out
+        while len(_IMG_CACHE) > _MAX_CACHE_ENTRIES:
+            _IMG_CACHE.popitem(last=False)
     return out
 
 def _brand_icon_img(size, c1, c2):
@@ -169,19 +225,33 @@ class PillButton(tk.Canvas):
         self._pressed = False
         self._active = False
         self._enabled = True
+        self._focused = False
         self._fixed_h = height
         self._fixed_w = width
-        super().__init__(parent, bg=self._parent_bg, highlightthickness=0, bd=0, cursor="hand2")
+        super().__init__(parent, bg=self._parent_bg, highlightthickness=0, bd=0,
+                         cursor="hand2", takefocus=1)
         self._photo = None
         self.bind("<Enter>", self._on_enter)
         self.bind("<Leave>", self._on_leave)
         self.bind("<ButtonPress-1>", self._on_press)
         self.bind("<ButtonRelease-1>", self._on_release)
+        self.bind("<FocusIn>", lambda _e: self._set_focus(True))
+        self.bind("<FocusOut>", lambda _e: self._set_focus(False))
+        self.bind("<Return>", lambda _e: self._activate())
+        self.bind("<space>", lambda _e: self._activate())
         self.bind("<Configure>", lambda _e: self._draw())
         self._measure()
 
+    def _set_focus(self, val):
+        self._focused = val
+        self._draw()
+
+    def _activate(self):
+        if self._enabled and self._command:
+            self._command()
+
     def _measure(self):
-        f = tkfont.Font(font=self._font_spec)
+        f = _get_font(self._font_spec)
         tw = f.measure(self._text)
         th = f.metrics("linespace")
         w = self._fixed_w or (tw + self._pad_x * 2)
@@ -276,6 +346,9 @@ class PillButton(tk.Canvas):
         if w < 6 or h < 6:
             return
         fill, border, bw, fg, highlight, grad = self._colors()
+        if self._focused:
+            border = self._theme["accent"]
+            bw = max(1, bw)
         rad = self._radius if self._radius is not None else self._theme["btn_radius"]
         if self._variant in ("chip", "nav", "primary") and self._theme["shape"] != "hard":
             rad = min(h // 2, max(rad, h // 2 - 2)) if self._variant != "primary" else min(h // 2, rad + 4)
@@ -317,15 +390,25 @@ class ToggleRow(tk.Canvas):
         self._font_spec = font_spec
         self._scale = scale
         self._hover = False
-        super().__init__(parent, bg=parent_bg, highlightthickness=0, bd=0, cursor="hand2")
+        self._focused = False
+        super().__init__(parent, bg=parent_bg, highlightthickness=0, bd=0,
+                         cursor="hand2", takefocus=1)
         self.bind("<Enter>", lambda _e: self._set_hover(True))
         self.bind("<Leave>", lambda _e: self._set_hover(False))
         self.bind("<ButtonRelease-1>", self._toggle)
+        self.bind("<FocusIn>", lambda _e: self._set_focus(True))
+        self.bind("<FocusOut>", lambda _e: self._set_focus(False))
+        self.bind("<Return>", self._toggle)
+        self.bind("<space>", self._toggle)
         self.bind("<Configure>", lambda _e: self._draw())
         self._update_size()
 
+    def _set_focus(self, val):
+        self._focused = val
+        self._draw()
+
     def _update_size(self):
-        f = tkfont.Font(font=self._font_spec)
+        f = _get_font(self._font_spec)
         h = max(int(26 * self._scale), f.metrics("linespace") + int(10 * self._scale))
         sw = int(34 * self._scale)
         w = sw + int(10 * self._scale) + f.measure(self._text) + int(6 * self._scale)
@@ -356,9 +439,10 @@ class ToggleRow(tk.Canvas):
         th = int(18 * self._scale)
         y0 = (h - th) // 2
         self.delete("all")
-        if self._hover:
+        if self._hover or self._focused:
             self._hbg = _rounded_img(w, h, int(7 * self._scale),
-                                     _mix(self._parent_bg, t["surface_hi"], 0.55), None, 0)
+                                     _mix(self._parent_bg, t["surface_hi"], 0.55),
+                                     t["accent"] if self._focused else None, 1 if self._focused else 0)
             self.create_image(0, 0, anchor="nw", image=self._hbg)
         track_col = t["accent"] if on else t["surface_hi"]
         track_border = _mix(t["accent"], "#ffffff", 0.25) if on else t["line"]
@@ -394,7 +478,9 @@ class GlassCard(tk.Frame):
         self._photo = None
         self._bar_photo = None
         self._last_size = (0, 0)
+        self._pending_size = None
         self.bind("<Configure>", self._on_resize)
+        self.bind("<Map>", self._on_map)
 
     def configure_style(self, theme, parent_bg):
         self._theme, self._parent_bg = theme, parent_bg
@@ -404,8 +490,17 @@ class GlassCard(tk.Frame):
         self._last_size = (0, 0)
         self._draw(self.winfo_width(), self.winfo_height())
 
+    def _on_map(self, _e):
+        if self._pending_size:
+            w, h = self._pending_size
+            self._pending_size = None
+            self._draw(w, h)
+
     def _on_resize(self, e):
         if (e.width, e.height) != self._last_size:
+            if not self.winfo_ismapped():
+                self._pending_size = (e.width, e.height)
+                return
             self._draw(e.width, e.height)
 
     def _draw(self, w, h):
@@ -419,12 +514,12 @@ class GlassCard(tk.Frame):
         hl = _mix(fill, "#ffffff", 0.14) if t["shape"] == "glass" else (
             "#ffffff" if t["shape"] == "soft" and not t["dark"] else None)
         self._bg_canvas.delete("all")
-        self._photo = _rounded_img(w, h, rad, fill, border, t["border_w"], hl)
+        self._photo = _rounded_img(w, h, rad, fill, border, t["border_w"], hl, cache=False)
         self._bg_canvas.create_image(0, 0, anchor="nw", image=self._photo)
         if self._accent_bar:
             bw = max(24, w - max(32, rad * 3))
             self._bar_photo = _rounded_img(bw, 3, 2, t["accent"], None, 0,
-                                           gradient_to=t["accent2"])
+                                           gradient_to=t["accent2"], cache=False)
             self._bg_canvas.create_image(w // 2, 4, anchor="n", image=self._bar_photo)
 
 
@@ -434,8 +529,14 @@ class App:
         self.db = core.DB(folder / "playcard.db")
         self.tracker, self.seen = core.Tracker(self.db), None
         self.font_family = self.db.setting("font_family", "Segoe UI")
-        self.font_size = int(self.db.setting("font_size", "10"))
-        self.theme = tk.StringVar(value=self.db.setting("theme", "Midnight"))
+        if self.font_family not in FONT_CHOICES:
+            self.font_family = "Segoe UI"
+        try:
+            self.font_size = max(8, min(18, int(self.db.setting("font_size", "10"))))
+        except (TypeError, ValueError):
+            self.font_size = 10
+        saved_theme = self.db.setting("theme", "Midnight")
+        self.theme = tk.StringVar(value=saved_theme if saved_theme in recap.THEMES else "Midnight")
         saved_ui = self.db.setting("ui_theme", "Glass / Aurora")
         # Map older saved names cleanly; keep valid choices intact.
         legacy_map = {"Midnight": "Glass / Aurora", "Midnight / Swiss": "Swiss / Editorial",
@@ -444,10 +545,25 @@ class App:
         if saved_ui not in UI_THEMES:
             saved_ui = "Glass / Aurora"
         self.ui_theme = tk.StringVar(value=saved_ui)
-        self.chart_mode = tk.StringVar(value=self.db.setting("chart_mode", "Stacked"))
-        self.colors = {k: self.db.setting("color_" + k, v) for k, v in DEFAULT_COLORS.items()}
+        saved_chart = self.db.setting("chart_mode", "Stacked")
+        self.chart_mode = tk.StringVar(value=saved_chart if saved_chart in ("Stacked", "Lines") else "Stacked")
+        self.colors = {}
+        for k, v in DEFAULT_COLORS.items():
+            raw = self.db.setting("color_" + k, v)
+            self.colors[k] = raw if (isinstance(raw, str) and len(raw) == 7 and raw.startswith("#")) else v
         self.scale = max(1.0, root.winfo_fpixels("1i") / 96.0)
         self.active_page = "recap"
+        self.paused = False
+        self._tick_job = None
+        self._status_state = None
+        self._all_sessions = []
+        self._sort_col = "Started"
+        self._sort_desc = True
+        self._preview_sig = None
+        self._trend_sig = None
+        self._top_games_sig = None
+        self._recap_games_sig = None
+        self._appearance_win = None
         self.search_var = tk.StringVar(value="")
         self.only = tk.BooleanVar(value=False)
         self.pending, self.preview_data, self.preview_label = None, None, ""
@@ -463,6 +579,7 @@ class App:
         self.photo = None
         self._trend_photo = None
         self._top_games_photo = None
+        self._recap_games_photo = None
         self._brand_photo = None
         self._dot_photo = None
 
@@ -501,6 +618,12 @@ class App:
         root.bind_all("<Control-plus>", lambda _e: self.change_font(1))
         root.bind_all("<Control-equal>", lambda _e: self.change_font(1))
         root.bind_all("<Control-minus>", lambda _e: self.change_font(-1))
+        root.bind_all("<Control-Key-1>", lambda _e: self.switch_page("recap"))
+        root.bind_all("<Control-Key-2>", lambda _e: self.switch_page("history"))
+        root.bind_all("<Control-s>", lambda _e: self.save_png())
+        root.bind_all("<Control-r>", lambda _e: self.refresh())
+        root.bind_all("<F5>", lambda _e: self.refresh())
+        root.bind_all("<Control-f>", self._focus_search)
         self.refresh()
         self.tick()
 
@@ -595,9 +718,36 @@ class App:
                                bg=t["panel"], fg=t["muted"], font=self.fnt(-1), anchor="w")
         self.status.pack(side="left", fill="x", expand=True)
         self.status.bind("<Configure>", lambda e: self.status.config(wraplength=max(200, e.width - 12)))
-        self.status_hint = tk.Label(sc.body, text="Ctrl − / Ctrl +  text size",
+        self.status_hint = tk.Label(sc.body, text="Ctrl+1/2 tabs · Ctrl+S PNG · Ctrl+F search",
                                     bg=t["panel"], fg=t["muted"], font=self.fnt(-2))
         self.status_hint.pack(side="right", padx=(self.px(10), 0))
+        self.pause_btn = PillButton(sc.body, "Pause", command=self.toggle_pause, variant="surface",
+                                    pad_x=self.px(10), pad_y=self.px(3), font_spec=self.fnt(-2, "bold"),
+                                    parent_bg=t["panel"], theme=t)
+        self.pause_btn.pack(side="right", padx=(self.px(8), 0))
+        self._register_btn(self.pause_btn, "surface", -2, "bold", lambda: self.ui()["panel"])
+
+    def _focus_search(self, _e=None):
+        self.switch_page("history")
+        self.search_entry.focus_set()
+        self.search_entry.select_range(0, "end")
+        return "break"
+
+    def toggle_pause(self):
+        self.paused = not self.paused
+        if self.paused:
+            self.tracker.close()
+            self.seen = set()
+            self.pause_btn.configure_style(self.ui(), self.ui()["panel"], self.fnt(-2, "bold"),
+                                           text="Resume", variant="accent")
+            self._update_status_dot("paused")
+            self.status.config(text="Tracking paused. Click Resume to keep recording games.")
+            self.refresh()
+        else:
+            self.pause_btn.configure_style(self.ui(), self.ui()["panel"], self.fnt(-2, "bold"),
+                                           text="Pause", variant="surface")
+            self._update_status_dot("idle")
+            self.status.config(text="Watching for games. Keep PlayCard open (minimized is fine).")
 
     def switch_page(self, name):
         self.active_page = name
@@ -753,6 +903,12 @@ class App:
             ent = ttk.Entry(self.custom_dates, textvariable=var)
             ent.grid(row=1, column=ci, sticky="ew", padx=(0 if ci == 0 else self.px(6), 0), pady=(2, 4))
             ent.bind("<Return>", lambda _e: self.refresh())
+        self.custom_dates.columnconfigure(2, weight=0)
+        apply_dates = PillButton(self.custom_dates, "Apply", command=self.refresh, variant="surface",
+                                 pad_x=self.px(9), pad_y=self.px(4), font_spec=self.fnt(-2, "bold"),
+                                 parent_bg=t["panel"], theme=t)
+        apply_dates.grid(row=1, column=2, sticky="e", padx=(self.px(6), 0), pady=(2, 4))
+        self._register_btn(apply_dates, "surface", -2, "bold", lambda: self.ui()["panel"])
 
         # Card theme & Chart mode row
         sec_label(cb, "CARD THEME", pady=(self.px(5), self.px(3)))
@@ -915,13 +1071,14 @@ class App:
         for label, cmd, variant in (
             ("+ Add session", self.add, "primary"),
             ("Add running", self.add_running, "surface"),
+            ("Import JSON", self.import_backup, "surface"),
             ("Export CSV", lambda: self.export(".csv"), "surface"),
             ("Backup JSON", lambda: self.export(".json"), "surface"),
         ):
             b = PillButton(actions, label, command=cmd, variant=variant,
-                           pad_x=self.px(13), pad_y=self.px(7), font_spec=self.fnt(-1, "bold"),
+                           pad_x=self.px(11), pad_y=self.px(7), font_spec=self.fnt(-1, "bold"),
                            parent_bg=t["bg"], theme=t)
-            b.pack(side="left", padx=(self.px(6), 0))
+            b.pack(side="left", padx=(self.px(5), 0))
             self._register_btn(b, variant, -1, "bold", lambda: self.ui()["bg"])
 
         # Top insight strip: 3 KPIs + Top games horizontal bar card
@@ -966,8 +1123,9 @@ class App:
         tb.pack(fill="x", pady=(0, self.px(10)))
         self._hist_tb = tb
 
-        # Search box wrapper
-        sw = tk.Frame(tb, bg=t["surface"], bd=0, padx=self.px(8), pady=self.px(4))
+        # Search box wrapper with crisp subtle border + clear button
+        sw = tk.Frame(tb, bg=t["surface"], bd=0, padx=self.px(8), pady=self.px(4),
+                      highlightthickness=1, highlightbackground=t["line"], highlightcolor=t["accent"])
         sw.pack(side="left", padx=(0, self.px(12)))
         self._search_wrap = sw
         self._search_icon = tk.Label(sw, text="Search:", bg=t["surface"], fg=t["muted"], font=self.fnt(-2, "bold"))
@@ -976,7 +1134,10 @@ class App:
                                      insertbackground=t["accent"], relief="flat", bd=0,
                                      font=self.fnt(-1), width=18)
         self.search_entry.pack(side="left")
-        self.search_var.trace_add("write", lambda *_a: self._populate_tree())
+        self._search_clear = tk.Label(sw, text="×", bg=t["surface"], fg=t["muted"],
+                                      font=self.fnt(0, "bold"), cursor="hand2", padx=self.px(3))
+        self._search_clear.bind("<Button-1>", lambda _e: self.search_var.set(""))
+        self.search_var.trace_add("write", lambda *_a: self._on_search_change())
 
         self.only_toggle = ToggleRow(tb, "Recap period only", self.only, self.refresh,
                                      t, t["panel"], self.fnt(-1), self.scale)
@@ -1005,10 +1166,13 @@ class App:
         columns = ("Game", "Started", "Duration", "Source")
         self.tree = ttk.Treeview(tv_wrap, columns=columns, show="headings", height=6, selectmode="browse")
         for name, w, anchor in (("Game", 340, "w"), ("Started", 170, "w"), ("Duration", 110, "e"), ("Source", 100, "center")):
-            self.tree.heading(name, text=name.upper(), anchor=anchor)
+            self.tree.heading(name, text=name.upper(), anchor=anchor,
+                              command=lambda col=name: self._sort_history(col))
             self.tree.column(name, width=self.px(w), minwidth=self.px(70),
                              stretch=(name == "Game"), anchor=anchor)
         self.tree.bind("<Double-1>", lambda _e: self.edit())
+        self.tree.bind("<Return>", lambda _e: self.edit())
+        self.tree.bind("<Delete>", lambda _e: self.delete())
         scroll = ttk.Scrollbar(tv_wrap, command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y", padx=(self.px(4), 0))
@@ -1016,6 +1180,21 @@ class App:
 
         self.empty_history = tk.Label(tv_wrap, text="No sessions match this filter yet.\nClick '+ Add session' or launch a game to begin tracking.",
                                       bg=t["panel"], fg=t["muted"], font=self.fnt(0), justify="center")
+
+    def _on_search_change(self):
+        if self.search_var.get():
+            self._search_clear.pack(side="left", padx=(self.px(3), 0))
+        else:
+            self._search_clear.pack_forget()
+        self._populate_tree()
+
+    def _sort_history(self, col):
+        if self._sort_col == col:
+            self._sort_desc = not self._sort_desc
+        else:
+            self._sort_col = col
+            self._sort_desc = col in ("Started", "Duration")
+        self._populate_tree()
 
     def schedule_preview(self):
         if self.pending:
@@ -1028,18 +1207,24 @@ class App:
         if not self.preview_data or width < 30 or height < 30:
             return
         t = self.ui()
-        palette = self.palette()
         pad = self.px(18)
         avail_w = max(40, width - pad * 2)
         avail_h = max(40, height - pad * 2)
-        # Render at good resolution so preview looks razor sharp even maximized
-        render_scale = min(1.0, max(0.45, max(avail_w, avail_h * 0.72) / 960.0))
+        show_key = tuple(sorted(k for k, v in self.show.items() if v.get()))
+        sig = (self.preview_data["total"], len(self.preview_data["sessions"]),
+               tuple(self.preview_data["games"][:6]), self.preview_label, self.theme.get(),
+               show_key, self.chart_mode.get(), self.font_family, self.font_size,
+               self.ui_theme.get(), tuple(sorted(self.colors.items())), avail_w, avail_h)
+        if sig == self._preview_sig and self.photo is not None:
+            return
+        self._preview_sig = sig
+        palette = self.palette()
+        render_scale = min(0.88, max(0.42, (avail_w * 1.15) / 1080.0))
         img = recap.render(self.preview_data, self.preview_label, self.theme.get(),
-                           {k for k, v in self.show.items() if v.get()}, palette,
+                           set(show_key), palette,
                            self.chart_mode.get(), self.font_family, self.font_size / 10,
                            scale=render_scale)
         img.thumbnail((avail_w, avail_h), Image.LANCZOS)
-        # Add crisp rounded mask + soft drop shadow behind poster
         pw, ph = img.size
         shadow_pad = self.px(14)
         comp = Image.new("RGBA", (pw + shadow_pad * 2, ph + shadow_pad * 2), (0, 0, 0, 0))
@@ -1053,13 +1238,16 @@ class App:
                 rad + sp // 2, fill=(0, 0, 0, alpha))
         mask = Image.new("L", (pw, ph), 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, pw - 1, ph - 1), rad, fill=255)
-        comp.paste(img.convert("RGBA"), (shadow_pad, shadow_pad), mask)
-        # Subtle 1px rim around poster for crisp separation
+        rgba_img = img.convert("RGBA")
+        comp.paste(rgba_img, (shadow_pad, shadow_pad), mask)
+        rgba_img.close()
+        mask.close()
+        img.close()
         ImageDraw.Draw(comp).rounded_rectangle(
             (shadow_pad, shadow_pad, shadow_pad + pw - 1, shadow_pad + ph - 1),
             rad, outline=_mix(t["line"], "#ffffff", 0.16) if t["dark"] else t["line"], width=1)
-        img.close()
         self.photo = ImageTk.PhotoImage(comp)
+        comp.close()
         self.preview.delete("all")
         self.preview.configure(bg=t["bg2"])
         self.preview.create_image(width // 2, height // 2, image=self.photo)
@@ -1069,6 +1257,12 @@ class App:
             return
         w = max(80, self.trend_canvas.winfo_width())
         h = max(60, self.trend_canvas.winfo_height())
+        sig = (self.preview_data["total"], len(self.preview_data["sessions"]),
+               self.preview_label, self.chart_mode.get(), self.ui_theme.get(),
+               self.font_family, w, h)
+        if sig == self._trend_sig and self._trend_photo is not None:
+            return
+        self._trend_sig = sig
         t = self.ui()
         names, values, colors, labels = recap.buckets(self.preview_data)
         s = 2
@@ -1118,7 +1312,10 @@ class App:
         for i in range(0, len(labels), stride):
             draw.text((left + (i + 0.5) * bw, bottom + 5 * s), labels[i],
                       fill=t["muted"], font=f_lbl, anchor="ma")
-        self._trend_photo = ImageTk.PhotoImage(img.resize((w, h), Image.LANCZOS))
+        small = img.resize((w, h), Image.LANCZOS)
+        img.close()
+        self._trend_photo = ImageTk.PhotoImage(small)
+        small.close()
         self.trend_canvas.delete("all")
         self.trend_canvas.configure(bg=t["panel"])
         self.trend_canvas.create_image(0, 0, anchor="nw", image=self._trend_photo)
@@ -1128,8 +1325,12 @@ class App:
             return
         w = max(80, self.recap_games_canvas.winfo_width())
         h = max(60, self.recap_games_canvas.winfo_height())
-        t = self.ui()
         ranked = self.preview_data["games"][:5]
+        sig = (tuple(ranked), self.preview_data["total"], self.ui_theme.get(), self.font_family, w, h)
+        if sig == self._recap_games_sig and self._recap_games_photo is not None:
+            return
+        self._recap_games_sig = sig
+        t = self.ui()
         sc = 2
         img = Image.new("RGBA", (w * sc, h * sc), _hex_rgb(t["panel"]) + (255,))
         draw = ImageDraw.Draw(img)
@@ -1156,7 +1357,10 @@ class App:
                 fw = max(bh, int((bx1 - bx0) * sec / max_sec))
                 draw.rounded_rectangle((bx0, by - bh // 2, bx0 + fw, by + bh // 2), bh // 2,
                                        fill=cols[i % len(cols)])
-        self._recap_games_photo = ImageTk.PhotoImage(img.resize((w, h), Image.LANCZOS))
+        small = img.resize((w, h), Image.LANCZOS)
+        img.close()
+        self._recap_games_photo = ImageTk.PhotoImage(small)
+        small.close()
         self.recap_games_canvas.delete("all")
         self.recap_games_canvas.configure(bg=t["panel"])
         self.recap_games_canvas.create_image(0, 0, anchor="nw", image=self._recap_games_photo)
@@ -1171,6 +1375,10 @@ class App:
         for s in getattr(self, "_filtered_sessions", []):
             totals[s["name"]] = totals.get(s["name"], 0) + max(0, s["end"] - s["start"])
         ranked = sorted(totals.items(), key=lambda x: -x[1])[:3]
+        sig = (tuple(ranked), self.ui_theme.get(), self.font_family, w, h)
+        if sig == self._top_games_sig and self._top_games_photo is not None:
+            return
+        self._top_games_sig = sig
         sc = 2
         img = Image.new("RGBA", (w * sc, h * sc), _hex_rgb(t["panel"]) + (255,))
         draw = ImageDraw.Draw(img)
@@ -1195,7 +1403,10 @@ class App:
                     draw.rounded_rectangle((bx0, yc - bh // 2, bx1, yc + bh // 2), bh // 2, fill=t["surface"])
                     fw = max(bh, int((bx1 - bx0) * sec / max_sec))
                     draw.rounded_rectangle((bx0, yc - bh // 2, bx0 + fw, yc + bh // 2), bh // 2, fill=cols[i])
-        self._top_games_photo = ImageTk.PhotoImage(img.resize((w, h), Image.LANCZOS))
+        small = img.resize((w, h), Image.LANCZOS)
+        img.close()
+        self._top_games_photo = ImageTk.PhotoImage(small)
+        small.close()
         self.top_games_canvas.delete("all")
         self.top_games_canvas.configure(bg=t["panel"])
         self.top_games_canvas.create_image(0, 0, anchor="nw", image=self._top_games_photo)
@@ -1252,19 +1463,30 @@ class App:
             self.summary.config(text="No play recorded for this period yet.")
 
         self._period_bounds = (a, b)
+        self._all_sessions = self.db.sessions(*((a, b) if self.only.get() else ()))
         self._populate_tree()
 
     def _populate_tree(self):
-        a, b = getattr(self, "_period_bounds", (0, 1e12))
-        raw = self.db.sessions(*((a, b) if self.only.get() else ()))
+        raw = self._all_sessions
         query = self.search_var.get().strip().lower()
         filtered = [s for s in raw if not query or query in s["name"].lower()]
+        key_fn = {
+            "Game": lambda s: s["name"].lower(),
+            "Started": lambda s: s["start"],
+            "Duration": lambda s: s["end"] - s["start"],
+            "Source": lambda s: s["source"].lower(),
+        }.get(self._sort_col, lambda s: s["start"])
+        filtered.sort(key=key_fn, reverse=self._sort_desc)
         self._filtered_sessions = filtered
+
+        for name in ("Game", "Started", "Duration", "Source"):
+            arrow = (" ▼" if self._sort_desc else " ▲") if self._sort_col == name else ""
+            self.tree.heading(name, text=name.upper() + arrow)
 
         selected = self.tree.selection()
         self.tree.delete(*self.tree.get_children())
         self.shown = {str(s["id"]): s for s in filtered}
-        for idx, (sid, s) in enumerate(reversed(list(self.shown.items()))):
+        for idx, (sid, s) in enumerate(self.shown.items()):
             tag = "even" if idx % 2 == 0 else "odd"
             self.tree.insert("", "end", iid=sid, tags=(tag,), values=(
                 s["name"], core.stamp(s["start"]), core.duration(s["end"] - s["start"]), s["source"]))
@@ -1295,34 +1517,47 @@ class App:
             self._hist_kpis[2][3].config(text="none yet")
         self._draw_top_games()
 
-    def _update_status_dot(self, recording=False):
+    def _update_status_dot(self, state="idle"):
         t = self.ui()
-        col = t["accent2"] if recording else t["ok"]
+        if state is True:
+            state = "recording"
+        elif state is False:
+            state = "idle"
+        if state == self._status_state and self._dot_photo is not None:
+            return
+        self._status_state = state
+        col = t["accent2"] if state == "recording" else ("#ffb86c" if state == "paused" else t["ok"])
         sz = self.px(10)
         self._dot_photo = _rounded_img(sz, sz, sz // 2, col, _mix(col, "#ffffff", 0.35), 1)
         self.status_dot.configure(image=self._dot_photo, bg=t["panel"])
 
     def tick(self):
         try:
-            custom, found = self.db.custom(), {}
-            for exe, path in winapi.windowed():
-                game = core.identify(exe, path, custom)
-                if game:
-                    found[game[0]] = game[1]
-            now = time.monotonic()
-            self.tracker.tick(found, time.time(), now)
-            active = set(self.tracker.active.values())
-            playing = [s["name"] for s in self.db.sessions() if s["id"] in active]
-            self._update_status_dot(bool(playing))
-            self.status.config(text="Recording: " + ", ".join(playing) if playing else
-                               "Watching for games. Keep PlayCard open (minimized is fine).")
-            if active != self.seen or (active and now - self.last_refresh >= 60):
-                self.seen = active
-                self.refresh()
+            if not self.paused:
+                custom, found = self.db.custom(), {}
+                for exe, path in winapi.windowed():
+                    game = core.identify(exe, path, custom)
+                    if game:
+                        found[game[0]] = game[1]
+                now = time.monotonic()
+                self.tracker.tick(found, time.time(), now)
+                active = set(self.tracker.active.values())
+                if active:
+                    marks = ",".join("?" for _ in active)
+                    rows = self.db.rows(f"SELECT DISTINCT g.name FROM sessions s JOIN games g ON g.id=s.game WHERE s.id IN ({marks})", *active)
+                    playing = sorted(r[0] for r in rows)
+                    self._update_status_dot("recording")
+                    self.status.config(text="Recording: " + ", ".join(playing))
+                else:
+                    self._update_status_dot("idle")
+                    self.status.config(text="Watching for games. Keep PlayCard open (minimized is fine).")
+                if active != self.seen or (active and now - self.last_refresh >= 60):
+                    self.seen = active
+                    self.refresh()
         except (OSError, sqlite3.Error) as error:
             self.status.config(text=f"Tracking problem, retrying: {error}")
         finally:
-            self.root.after(3000, self.tick)
+            self._tick_job = self.root.after(3000, self.tick)
 
     def selected(self, editing=True):
         picked = self.tree.selection()
@@ -1393,6 +1628,9 @@ class App:
         PillButton(btns, "Save session", command=save, variant="primary",
                    pad_x=self.px(16), pad_y=self.px(7), font_spec=self.fnt(-1, "bold"),
                    parent_bg=t["bg"], theme=t).pack(side="left")
+        win.bind("<Return>", lambda _e: save())
+        win.bind("<Escape>", lambda _e: win.destroy())
+        fields[0].focus_set()
 
     def add(self):
         self.session_form()
@@ -1420,11 +1658,13 @@ class App:
         if s and messagebox.askyesno("Stop tracking", f"Stop recording {s['name']}? Its history stays. "
                                      "Use 'Add running' to track it again."):
             self.db.ignore(s["name"])
+            self.status.config(text=f"Stopped tracking {s['name']}. Existing history was kept.")
 
     def add_running(self):
-        programs = sorted({exe for exe, _path in winapi.windowed()})
+        programs = sorted({exe for exe, _path in winapi.windowed() if exe.lower() != "playcard.exe"})
         win = tk.Toplevel(self.root)
         t = self._style_dialog(win, "Add running game")
+        win.grab_set()
         tk.Label(win, text="Start the game first, then pick its program.",
                  bg=t["bg"], fg=t["muted"], font=self.fnt(-1)).pack(anchor="w", pady=(0, self.px(8)))
         box = tk.Listbox(win, width=44, height=14, bg=t["panel"], fg=t["fg"],
@@ -1437,11 +1677,15 @@ class App:
         def add():
             if box.curselection():
                 exe = box.get(box.curselection()[0])
-                name = simpledialog.askstring("Name", "Game name:", initialvalue=exe[:-4], parent=win)
+                default_name = Path(exe).stem
+                name = simpledialog.askstring("Name", "Game name:", initialvalue=default_name, parent=win)
                 if name and name.strip():
                     self.db.add_program(exe, name.strip())
+                    self.status.config(text=f"Now tracking {name.strip()} ({exe}).")
                     win.destroy()
 
+        box.bind("<Double-1>", lambda _e: add())
+        win.bind("<Escape>", lambda _e: win.destroy())
         PillButton(win, "Track this program", command=add, variant="primary",
                    pad_x=self.px(16), pad_y=self.px(7), font_spec=self.fnt(-1, "bold"),
                    parent_bg=t["bg"], theme=t).pack(anchor="e", pady=(self.px(10), 0))
@@ -1457,6 +1701,8 @@ class App:
             image = self.image(data, label)
             try:
                 image.save(path, "PNG")
+            except OSError as error:
+                return messagebox.showerror("PlayCard", f"Could not save image:\n{error}")
             finally:
                 image.close()
             self.status.config(text=f"Saved {path}")
@@ -1482,7 +1728,13 @@ class App:
         self.refresh()
 
     def apply_appearance(self, save=True):
+        self._preview_sig = None
+        self._trend_sig = None
+        self._top_games_sig = None
+        self._recap_games_sig = None
+        self._status_state = None
         _IMG_CACHE.clear()
+        _FONT_CACHE.clear()
         t = self.ui()
         bg, panel, fg, dim, accent = t["bg"], t["panel"], t["fg"], t["muted"], t["accent"]
         surface, line = t["surface"], t["line"]
@@ -1547,7 +1799,7 @@ class App:
         self.topbar_right.configure(bg=panel)
 
         # Update statusbar
-        self._update_status_dot(bool(self.tracker.active))
+        self._update_status_dot("paused" if self.paused else ("recording" if self.tracker.active else "idle"))
         self.status.configure(bg=panel, fg=dim, font=self.fnt(-1))
         self.status_hint.configure(bg=panel, fg=dim, font=self.fnt(-2))
 
@@ -1587,8 +1839,9 @@ class App:
         self._tg_label.configure(bg=panel, fg=dim, font=self.fnt(-2, "bold"))
         self.top_games_canvas.configure(bg=panel)
         self._hist_tb.configure(bg=panel)
-        self._search_wrap.configure(bg=surface)
+        self._search_wrap.configure(bg=surface, highlightbackground=line, highlightcolor=accent)
         self._search_icon.configure(bg=surface, fg=dim, font=self.fnt(-2, "bold"))
+        self._search_clear.configure(bg=surface, fg=dim, font=self.fnt(0, "bold"))
         self.search_entry.configure(bg=surface, fg=fg, insertbackground=accent, font=self.fnt(-1))
         self._hist_row_acts.configure(bg=panel)
         self._tv_wrap.configure(bg=panel)
@@ -1625,10 +1878,17 @@ class App:
         return "break"
 
     def appearance(self):
+        if self._appearance_win and self._appearance_win.winfo_exists():
+            self._appearance_win.lift()
+            self._appearance_win.focus_force()
+            return
         win = tk.Toplevel(self.root)
+        self._appearance_win = win
         t = self._style_dialog(win, "Appearance")
+        win.grab_set()
         win.columnconfigure(1, weight=1)
         win.resizable(False, False)
+        win.bind("<Escape>", lambda _e: win.destroy())
 
         tk.Label(win, text="Appearance", bg=t["bg"], fg=t["fg"], font=self.fnt(4, "bold")).grid(
             row=0, column=0, columnspan=2, sticky="w", pady=(0, self.px(10)))
@@ -1703,14 +1963,40 @@ class App:
                    pad_x=self.px(18), pad_y=self.px(8), font_spec=self.fnt(-1, "bold"),
                    parent_bg=t["bg"], theme=t).grid(row=4, column=1, sticky="e", pady=(self.px(14), 0))
 
+    def import_backup(self):
+        path = filedialog.askopenfilename(title="Import PlayCard JSON backup",
+                                          filetypes=[("JSON backup", "*.json")])
+        if not path:
+            return
+        try:
+            imported, skipped = core.import_json(self.db, path)
+        except (OSError, ValueError) as error:
+            return messagebox.showerror("PlayCard", f"Could not import backup:\n{error}")
+        self.refresh()
+        msg = f"Imported {imported} session{'s' * (imported != 1)}"
+        if skipped:
+            msg += f" ({skipped} skipped as duplicate or invalid)"
+        self.status.config(text=msg + ".")
+        messagebox.showinfo("Import complete", msg + ".")
+
     def export(self, kind):
         path = filedialog.asksaveasfilename(defaultextension=kind, initialfile="playcard-history" + kind,
                                             filetypes=[(kind[1:].upper(), "*" + kind)])
         if path:
-            core.export(self.db, path)
+            try:
+                core.export(self.db, path)
+            except OSError as error:
+                return messagebox.showerror("PlayCard", f"Could not save export:\n{error}")
             self.status.config(text=f"Saved {path}")
 
     def quit(self):
+        for job in (self.pending, self._tick_job):
+            if job:
+                try:
+                    self.root.after_cancel(job)
+                except tk.TclError:
+                    pass
+        self.pending = self._tick_job = None
         try:
             self.tracker.close()
         finally:
@@ -1729,6 +2015,14 @@ def selftest():
             root.geometry(size)
             root.update()
             app.draw_preview()
+            app._draw_trend_chart()
+        app.switch_page("history")
+        root.update()
+        app._draw_top_games()
+        app.toggle_pause()
+        assert app.paused
+        app.toggle_pause()
+        assert not app.paused
         assert app.photo and not errors, errors
         app.quit()
         return 0

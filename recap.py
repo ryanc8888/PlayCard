@@ -108,7 +108,23 @@ def render(data, label, theme, show, palette=None, chart_mode="Stacked",
     sc = max(0.25, min(1.5, float(scale)))
     fs = max(0.65, min(1.6, float(font_scale)))
     width = round(1080 * sc)
-    canvas_h = round(1920 * sc)
+    # Estimate canvas height tightly from enabled sections instead of always allocating 1920px RGBA.
+    est_h = 260
+    if not data["sessions"]:
+        est_h += 540
+    else:
+        if "total" in show:
+            est_h += 250
+        if "counts" in show or ("longest" in show and data["longest"]):
+            est_h += 160 + (125 if "longest" in show and data["longest"] else 0)
+        if "games" in show:
+            n_g = min(5, len(data["games"]))
+            est_h += 116 + n_g * 82 + (46 if len(data["games"]) > 5 else 0)
+        if "chart" in show:
+            est_h += 420
+        if "sessions" in show:
+            est_h += 116 + min(5, len(data["sessions"])) * 58
+    canvas_h = round(max(1080, est_h + 120) * sc)
     p = lambda value: round(value * sc)
 
     # First calculate layout height by drawing onto a RGBA overlay, then composite onto gradient bg.
@@ -304,5 +320,15 @@ def render(data, label, theme, show, palette=None, chart_mode="Stacked",
 
     final_h = p(height)
     bg_img = _glow_background(width, final_h, bg, panel, accent).convert("RGBA")
-    out = Image.alpha_composite(bg_img, overlay.crop((0, 0, width, final_h)))
-    return out.convert("RGB")
+    cropped = overlay.crop((0, 0, width, min(overlay.height, final_h)))
+    overlay.close()
+    if cropped.height < final_h:
+        bg_img.alpha_composite(cropped, (0, 0))
+        out = bg_img
+    else:
+        out = Image.alpha_composite(bg_img, cropped)
+        bg_img.close()
+    cropped.close()
+    rgb = out.convert("RGB")
+    out.close()
+    return rgb

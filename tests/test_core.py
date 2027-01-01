@@ -72,5 +72,42 @@ class CoreTests(unittest.TestCase):
         image.save(self.folder / "r.png")
         self.assertEqual(image.width, 1080)
 
+    def test_recap_empty_sections(self):
+        import recap
+        self.db.add_session("Hades", 0, 1800)
+        image = recap.render(core.stats(self.db.sessions(), 0, 3600), "Today", "Midnight", set())
+        self.assertEqual(image.width, 1080)
+
+    def test_import_json_roundtrip_and_dedupe(self):
+        start = datetime(2026, 12, 30, 14, 0).timestamp()
+        self.db.add_session("Balatro", start, start + 1800, "auto")
+        backup = self.folder / "backup.json"
+        core.export(self.db, backup)
+        # Re-importing into the same DB skips the duplicate
+        self.assertEqual(core.import_json(self.db, backup), (0, 1))
+        # Importing into a fresh DB restores it
+        fresh = core.DB(self.folder / "fresh.db")
+        try:
+            self.assertEqual(core.import_json(fresh, backup), (1, 0))
+            restored = fresh.sessions()
+            self.assertEqual((restored[0]["name"], round(restored[0]["end"] - restored[0]["start"])),
+                             ("Balatro", 1800))
+        finally:
+            fresh.close()
+
+    def test_import_json_rejects_invalid_and_skips_bad_entries(self):
+        bad = self.folder / "bad.json"
+        bad.write_text('{"nope": []}', encoding="utf-8")
+        with self.assertRaises(ValueError):
+            core.import_json(self.db, bad)
+        partial = self.folder / "partial.json"
+        partial.write_text(json.dumps({"version": 1, "sessions": [
+            {"game": "", "start": "2026-12-30T10:00:00+00:00", "end": "2026-12-30T11:00:00+00:00"},
+            {"game": "BadTime", "start": "not-a-date", "end": "2026-12-30T11:00:00+00:00"},
+            {"game": "Hades", "start": "2026-12-30T12:00:00+00:00", "end": "2026-12-30T11:00:00+00:00"},
+            {"game": "Hades", "start": "2026-12-30T10:00:00+00:00", "end": "2026-12-30T11:00:00+00:00"},
+        ]}), encoding="utf-8")
+        self.assertEqual(core.import_json(self.db, partial), (1, 3))
+
 if __name__ == "__main__":
     unittest.main()

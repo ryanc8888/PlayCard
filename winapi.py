@@ -24,16 +24,22 @@ k32.QueryFullProcessImageNameW.argtypes = [W.HANDLE, W.DWORD, W.LPWSTR, ctypes.P
 k32.CreateMutexW.restype = W.HANDLE
 k32.CreateMutexW.argtypes = [ctypes.c_void_p, W.BOOL, W.LPCWSTR]
 
+INVALID_HANDLE = W.HANDLE(-1).value
+
 def processes():
     """{pid: lowercase exe name}"""
     snap = k32.CreateToolhelp32Snapshot(2, 0)
+    if not snap or snap == INVALID_HANDLE:
+        return {}
     entry, found = Entry(), {}
     entry.size = ctypes.sizeof(Entry)
-    ok = k32.Process32FirstW(snap, ctypes.byref(entry))
-    while ok:
-        found[entry.pid] = entry.exe.lower()
-        ok = k32.Process32NextW(snap, ctypes.byref(entry))
-    k32.CloseHandle(snap)
+    try:
+        ok = k32.Process32FirstW(snap, ctypes.byref(entry))
+        while ok:
+            found[entry.pid] = entry.exe.lower()
+            ok = k32.Process32NextW(snap, ctypes.byref(entry))
+    finally:
+        k32.CloseHandle(snap)
     return found
 
 def path_of(pid):
