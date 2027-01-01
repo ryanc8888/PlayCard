@@ -1,4 +1,4 @@
-# PlayCard
+<img width="1177" height="810" alt="recap_normal" src="https://github.com/user-attachments/assets/6aae3f25-3d77-44d1-9545-81f51bcecee8" /># PlayCard
 
 PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It runs locally on Windows, with no account, cloud sync, or Discord integration.
 
@@ -8,21 +8,26 @@ PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It
 
 ## Screenshots
 
-![Recap at normal window size](docs/screenshots/recap-normal.png)
+<p align="center">
+  <img width="900" alt="Recap maximized" src="https://github.com/user-attachments/assets/b80249fa-0a8c-43f9-8518-d4925d2b301e" />
+  <br><em>Recap maximized (2568 × 1400)</em>
+</p>
 
-*Recap normal (1177 × 810)*
+<p align="center">
+  <img width="700" alt="History at normal size" src="https://github.com/user-attachments/assets/a3512547-20a4-4531-9692-6200de66dbe0" />
+  <br><em>History normal (1177 × 810)</em>
+</p>
 
-![History at normal window size](docs/screenshots/history-normal.png)
+<p align="center">
+  <img width="600" alt="Recap at a smaller size" src="https://github.com/user-attachments/assets/29180883-6eb9-464a-bd6f-e375d8272c1b" />
+  <br><em>Recap small (796 × 560)</em>
+</p>
 
-*History normal (1177 × 810)*
+<p align="center">
+  <img width="700" alt="Recap at normal size" src="https://github.com/user-attachments/assets/e59daed9-cb6e-4184-864e-27bc42807893" />
+  <br><em>Recap normal (1177 × 810)</em>
+</p>
 
-![Recap maximized](docs/screenshots/recap-maximized.png)
-
-*Recap maximized (2568 × 1400)*
-
-![Recap at a smaller window size](docs/screenshots/recap-small.png)
-
-*Recap small (796 × 560)*
 
 ## Goals
 
