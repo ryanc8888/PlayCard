@@ -6,6 +6,23 @@ PlayCard tracks your PC gaming sessions and turns them into shareable recaps. It
   <img width="309" height="483" alt="playcard-recap" src="https://github.com/user-attachments/assets/409f9063-a3dc-4c0f-b82f-ffeaa8cf7f9c" />
 </p>
 
+## Screenshots
+
+![Recap at normal window size](docs/screenshots/recap-normal.png)
+
+*Recap normal (1177 × 810)*
+
+![History at normal window size](docs/screenshots/history-normal.png)
+
+*History normal (1177 × 810)*
+
+![Recap maximized](docs/screenshots/recap-maximized.png)
+
+*Recap maximized (2568 × 1400)*
+
+![Recap at a smaller window size](docs/screenshots/recap-small.png)
+
+*Recap small (796 × 560)*
 
 ## Goals
 
